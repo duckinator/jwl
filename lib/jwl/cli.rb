@@ -12,11 +12,12 @@ module Jwl
   module Cli
     extend Jwl::Console
 
-    METHODS = %w[signin signout build clean pack release help]
+    METHODS = %w[signin signout build clean pack release help X_set_key]
 
     def self.run(args=nil)
       args ||= ARGV
       args[0] = "help" if %w[--help -h].include?(args[0])
+      args[0] = args[0]&.gsub('-', '_')
 
       if METHODS.include?(args[0])
         send(*args)
@@ -64,6 +65,36 @@ module Jwl
 #
 #      Jwl::Config.get(setting)
 #    end
+
+    # Set API key.
+    def self.X_set_key(*args)
+      require "io/console"
+
+      opts = SimpleOpts.new(
+        banner: "Usage: jwl X-set-key [--host HOST]\n" \
+                "\n" \
+                "The X- prefix indicates this command is experimental and very likely to change.",
+      )
+
+      opts.simple("--host HOST",
+                  "Address of gem host to push to.",
+                  :host)
+
+      opts.simple("-h", "--help",
+                  "Show this help message and exit",
+                  :help)
+
+      options = opts.parse_and_consume_all!(args)
+
+      return puts opts if options[:help]
+
+      name = "jwl--#{DateTime.now.strftime('%Y-%m-%dT%H%M%S')}"
+      server = prompt("Host", options[:host])
+      key = prompt("API key")
+      Config.save_api_key(name, server, key, {}, false)
+
+      puts "Saved key with name \"#{name}\""
+    end
 
     # Sign in to the specified gem server.
     def self.signin(*args)
@@ -265,7 +296,9 @@ module Jwl
 
       comment = comment&.lines&.first&.strip if summary
 
-      ["#{prefix} #{method_name}", comment]
+      pretty_method_name = method_name.gsub('_', '-')
+
+      ["#{prefix} #{pretty_method_name}", comment]
     end
 
     def self.subcommand_summaries(prefix, methods)
